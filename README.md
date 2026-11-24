@@ -1,4 +1,6 @@
-# 本地文件多标记交叉管理系统（V1.3）
+# 本地文件多标记交叉管理系统（V1.4）
+
+> 当前版本：**V1.4**（里程碑标签：`v1.4.0` / `v1.4-cross-platform`）
 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)
 ![PyQt5](https://img.shields.io/badge/PyQt5-5.15.0+-green.svg)
@@ -17,6 +19,31 @@
 - **实时文件监控同步**：通过 `FileMonitor`（封装 `watchdog` + `QTimer` 防抖）监听已导入文件所在目录，自动同步外部移动、重命名、修改与删除事件并更新 FTS 索引
 - **现代化 UI 与预览**：集中式 QSS 主题（`theme.py`）、OS 原生文件图标，支持图片/文本文件预览、文档简介备注与时间倒序特定印记
 - **本地存储**：所有数据与索引存储在本地 SQLite 数据库中，保障数据安全
+
+### v1.4 变更摘要
+
+以下内容依据 `v1.3-fts-async..v1.4.0` 的提交历史与 `SESSION_RECORD.md` 整理，仅列出可从仓库历史核实的变化。
+
+- **跨平台位置筛选与路径规范化**：
+  - 新增 `src/app/core/path_utils.py`，提供 `normalize_path`（软链接/相对路径解析、Unicode NFC 规范化、Windows 盘符大写）、`extract_location`（Windows 盘符、macOS `/Volumes/<卷名>` 与 `Macintosh HD` 系统盘）和 `escape_like`（SQLite `LIKE` 转义）。
+  - 导入与文件移动写入前统一规范化路径；`Database.find_by_path_and_size()` 与 `MainViewModel._find_active_file_by_path()` 采用两阶段匹配：优先按规范化路径走索引精确匹配，未命中时使用 `COLLATE NOCASE`（`LIMIT 10`）并在 Python 端以 `casefold()` 校验；无数据库 schema 变更。
+  - `MainViewModel.get_all_locations()` 聚合位置；`list_files()` 新增 `location` 参数，支持 Windows 盘符、macOS 卷边界与系统根目录筛选，并保留 `drive_letter` 参数兼容旧调用。
+  - 「位置」下拉框使用 `addItem(label, key)` 绑定显示名与查询键；macOS 内部系统卷统一归入 `Macintosh HD`。
+- **双平台开发与打包基线**：
+  - `requirements.txt` 约束 `PyQt5>=5.15.10,<5.16`、`watchdog>=4.0.1,<8`。
+  - 新增 `.gitattributes`、`start.sh`、`package.sh`；`filemanagement.spec` 按平台分支：Windows 保持 onefile，macOS 使用 onedir + `.app`。
+  - 测试中的 Python 版本断言由 `== 3.11` 放宽为 `>= 3.11`；`package.bat` 输出提示目录与 `dist_new/` 对齐。
+- **UI 与交互**：
+  - 新增集中式 QSS 主题 `src/app/ui/theme.py`，统一按钮、输入框、树/列表、标签页、滚动条与菜单等样式；标签胶囊使用基于标签名哈希的彩色方案，文件列表使用系统原生图标。
+  - `CommandPalette` 增加阴影与圆角浮动效果，并接入实时标签模糊过滤与回车选中。
+  - 文件列表与标签树右键菜单接通添加标签、编辑注释、添加印记、软删除、添加子/根标签与删除标签等操作。
+- **稳定性修复**：
+  - 修复导入/删除后文件列表被意外清空：`MainSignals.files_updated` 改为 `pyqtSignal(object)`，以 `None` 表示全量刷新、`[]` 表示空结果。
+  - 修复异步导入完成数量统计：新增 `ImportWorker.import_finished(int)` 信号并贯通 ViewModel/UI，恢复软删除文件时也计入导入数量。
+  - 修复 `FileMonitor` 在 watchdog 4.x 与 7.x 下的事件匹配差异：使用 `patterns=None` 并展开忽略规则。
+- **测试与文档**：
+  - 新增 `tests/core/test_path_utils.py`、`tests/viewmodel/test_path_matching_cross_platform.py`、`tests/viewmodel/test_cross_platform_locations.py`、`tests/ui/test_main_window_locations.py`，并补充文件列表清空、异步导入、CommandPalette 标签过滤与 FileMonitor 忽略规则等回归测试。
+  - 新增跨平台位置筛选与路径规范化设计文档 `docs/superpowers/specs/2026-11-15-win-mac-location-path-design.md`，同步更新 README 与 SESSION_RECORD。
 
 ---
 
